@@ -1,19 +1,21 @@
 name: Dispatch
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - '**.java'  # Only trigger on changes to Python files (**.py)
-      - '.github/workflows/shipping.yaml'  # Include workflow file changes
+  workflow_dispatch: # manual run only (Actions > Run workflow)
+  # Automatic triggers turned off. Remove the # below to turn them back on.
+  # push:
+  #   branches:
+  #     - master
+  #   paths:
+  #     - '**.java'  # Only trigger on changes to Python files (**.py)
+  #     - '.github/workflows/shipping.yaml'  # Include workflow file changes
 
-  pull_request:
-    branches:
-      - master
-    paths:
-      - '**.java'  # Only trigger on changes to Python files (**.py)
-      - '.github/workflows/shipping.yaml'  # Include workflow file changes
+  # pull_request:
+  #   branches:
+  #     - master
+  #   paths:
+  #     - '**.java'  # Only trigger on changes to Python files (**.py)
+  #     - '.github/workflows/shipping.yaml'  # Include workflow file changes
 
 jobs:
   payment:

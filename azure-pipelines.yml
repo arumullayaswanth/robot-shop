@@ -1,0 +1,103 @@
+# Build all Robot Shop images, push them to Azure Container Registry (ACR),
+# then write the new image repo/tag into AKS/helm/values.yaml and commit it back.
+
+# Manual run only (Pipelines > this pipeline > Run pipeline).
+trigger: none
+
+# Automatic trigger turned off. To turn it back on, delete "trigger: none" above
+# and remove the # below.
+# trigger:
+#   branches:
+#     include:
+#       - master
+#   paths:
+#     exclude:
+#       # the pipeline commits this file itself; excluding it stops a build loop
+#       - AKS/helm/values.yaml
+
+pr: none
+
+variables:
+  # Name of the Docker Registry service connection to your ACR
+  # (Project settings > Service connections > New > Docker Registry > Azure Container Registry)
+  acrServiceConnection: "acr-connection"
+  # Login server of your ACR, e.g. myregistry.azurecr.io
+  acrLoginServer: "myregistry.azurecr.io"
+  # Unique tag for every run
+  imageTag: "$(Build.BuildId)"
+
+parameters:
+  # name = image name (rs-<name>), context = folder with the Dockerfile
+  - name: services
+    type: object
+    default:
+      - { name: rs-mongodb, context: mongo }
+      - { name: rs-catalogue, context: catalogue }
+      - { name: rs-user, context: user }
+      - { name: rs-cart, context: cart }
+      - { name: rs-mysql-db, context: mysql }
+      - { name: rs-shipping, context: shipping }
+      - { name: rs-ratings, context: ratings }
+      - { name: rs-payment, context: payment }
+      - { name: rs-dispatch, context: dispatch }
+      - { name: rs-web, context: web }
+
+stages:
+  - stage: Build
+    displayName: Build and push images to ACR
+    jobs:
+      - job: BuildPush
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+
+          - ${{ each svc in parameters.services }}:
+              - task: Docker@2
+                displayName: Build and push ${{ svc.name }}
+                inputs:
+                  command: buildAndPush
+                  containerRegistry: $(acrServiceConnection)
+                  repository: ${{ svc.name }}
+                  buildContext: ${{ svc.context }}
+                  Dockerfile: ${{ svc.context }}/Dockerfile
+                  tags: |
+                    $(imageTag)
+                    latest
+
+  - stage: UpdateHelm
+    displayName: Update Helm values with new image tag
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+    jobs:
+      - job: UpdateValues
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+
+          - bash: |
+              set -euo pipefail
+              FILE=AKS/helm/values.yaml
+
+              # Only the image block has these two keys at two-space indent
+              sed -i "s|^  repo: .*|  repo: $(acrLoginServer)|" "$FILE"
+              sed -i "s|^  version: .*|  version: \"$(imageTag)\"|" "$FILE"
+
+              echo "Updated image settings:"
+              sed -n '1,7p' "$FILE"
+
+              git config user.email "azure-pipelines@robot-shop"
+              git config user.name "Azure Pipelines"
+              git add "$FILE"
+              if git diff --cached --quiet; then
+                echo "values.yaml already up to date"
+                exit 0
+              fi
+              # [skip ci] stops this commit from starting another run
+              git commit -m "Update Helm image tag to $(imageTag) [skip ci]"
+              # GitHub repo: push with a PAT stored as the secret pipeline variable GITHUB_PAT
+              git push "https://x-access-token:${GITHUB_PAT}@github.com/arumullayaswanth/robot-shop.git" HEAD:master
+            displayName: Write new tag to values.yaml and push
+            env:
+              GITHUB_PAT: $(GITHUB_PAT) # secret variables must be mapped explicitly

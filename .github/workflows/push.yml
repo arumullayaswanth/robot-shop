@@ -1,14 +1,16 @@
 name: docker-compose-actions-workflow
 on:
-  push:
-    branches:
-      - 'master'
-    paths-ignore:
-      - 'DCOS/**'
-      - 'K8s/**'
-      - 'load-gen/**'
-      - 'OpenShift/**'
-      - 'Swarm/**'
+  workflow_dispatch: # manual run only (Actions > Run workflow)
+  # Automatic triggers turned off. Remove the # below to turn them back on.
+  # push:
+  #   branches:
+  #     - 'master'
+  #   paths-ignore:
+  #     - 'DCOS/**'
+  #     - 'K8s/**'
+  #     - 'load-gen/**'
+  #     - 'OpenShift/**'
+  #     - 'Swarm/**'
 
 jobs:
   test:
