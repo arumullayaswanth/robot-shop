@@ -1,43 +1,40 @@
 <!-- payment template -->
 <div>
-    <h3>Review your order</h3>
-    <div ng-if="data.cart.total != 0">
-        <table>
-            <tr>
-                <th>QTY</th>
-                <th>Name</th>
-                <th>Sub Total</th>
-            </tr>
-            <tr ng-repeat="item in data.cart.items">
-                <td>{{ item.qty }}</td>
-                <td>{{ item.name }}</td>
-                <td class="currency">&euro;{{ item.subtotal.toFixed(2) }}</td>
-            </tr>
-            <tr>
-                <td colspan="3">&nbsp;</td>
-            </tr>
-            <tr>
-                <td>&nbsp;</td>
-                <td>Inc Tax</td>
-                <td class="currency">&euro;{{ data.cart.tax.toFixed(2) }}</td>
-            </tr>
-            <tr>
-                <td>&nbsp;</td>
-                <td>Total</td>
-                <td class="currency">&euro;{{ data.cart.total.toFixed(2) }}</td>
-            </tr>
-            <tr>
-                <td colspan="3">
-                    <button ng-disabled="data.buttonDisabled" ng-click="pay();">Pay Now</button>
-                </td>
-            </tr>
-        </table>
+    <div class="steps">
+        <span class="step">1. Cart</span>
+        <span class="step">2. Delivery</span>
+        <span class="step active">3. Payment</span>
     </div>
-    <div class="message">
-        {{ data.message }}
+
+    <div class="message" ng-if="data.message">{{ data.message }}</div>
+
+    <div class="card empty" ng-if="data.cont">
+        <div class="big">&#9989;</div>
+        <h2>Thank you, your order has been placed</h2>
+        <a class="btn" href="/">Continue shopping</a>
     </div>
-    <div ng-if="data.cont">
-        Thank you for your order
-        <a class="cont" href="/">Continue shopping</a>
+
+    <div class="two-col" ng-if="data.cart.total != 0 && !data.cont">
+        <div class="card">
+            <h1>Review your order</h1>
+            <div class="cart-item" ng-repeat="item in data.cart.items">
+                <div class="img"><img ng-src="/images/{{ item.sku }}.png" alt="{{ item.name }}" /></div>
+                <div>
+                    <div class="title">{{ item.name }}</div>
+                    <div style="color:#565959">Qty: {{ item.qty }}</div>
+                </div>
+                <div class="subtotal">&euro;{{ item.subtotal.toFixed(2) }}</div>
+            </div>
+        </div>
+
+        <aside class="card summary">
+            <div class="line"><span>Items</span><span>&euro;{{ (data.cart.total - data.cart.tax).toFixed(2) }}</span>
+            </div>
+            <div class="line"><span>Tax (incl.)</span><span>&euro;{{ data.cart.tax.toFixed(2) }}</span></div>
+            <div class="line total"><span>Order total</span><span>&euro;{{ data.cart.total.toFixed(2) }}</span></div>
+            <br />
+            <button class="btn orange block" ng-disabled="data.buttonDisabled" ng-click="pay();">Place your
+                order</button>
+        </aside>
     </div>
 </div>

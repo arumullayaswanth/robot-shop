@@ -1,10 +1,10 @@
-(function(angular) {
+(function (angular) {
     'use strict';
 
     var robotshop = angular.module('robotshop', ['ngRoute'])
 
     // Share user between controllers
-    robotshop.factory('currentUser', function() {
+    robotshop.factory('currentUser', function () {
         var data = {
             uniqueid: '',
             user: {},
@@ -19,7 +19,10 @@
     robotshop.config(['$routeProvider', '$locationProvider', ($routeProvider, $locationProvider) => {
         $routeProvider.when('/', {
             templateUrl: 'splash.html',
-            controller: 'shopform'
+            controller: 'homeform'
+        }).when('/category/:name', {
+            templateUrl: 'search.html',
+            controller: 'searchform'
         }).when('/search/:text', {
             templateUrl: 'search.html',
             controller: 'searchform'
@@ -48,8 +51,8 @@
 
     // clear template fragment cache, development
     // TODO - disable this later
-    robotshop.run(function($rootScope, $templateCache) {
-        $rootScope.$on('$viewContentLoaded', function() {
+    robotshop.run(function ($rootScope, $templateCache) {
+        $rootScope.$on('$viewContentLoaded', function () {
             console.log('>>> clearing cache');
             $templateCache.removeAll();
         });
@@ -57,14 +60,14 @@
         // Instana EUM
         // may not be loaded so check for ineum object
         $rootScope.$on('$routeChangeSuccess', (event, next, current) => {
-            if(typeof ineum !== 'undefined') {
+            if (typeof ineum !== 'undefined') {
                 //console.log('route change', event, next, current);
                 ineum('page', next.loadedTemplateUrl);
             }
         });
     });
 
-    robotshop.controller('shopform', function($scope, $http, $location, currentUser) {
+    robotshop.controller('shopform', function ($scope, $http, $location, currentUser) {
         $scope.data = {};
 
         $scope.data.uniqueid = 'foo';
@@ -76,8 +79,8 @@
             total: 0
         };
 
-        $scope.getProducts = function(category) {
-            if($scope.data.products[category]) {
+        $scope.getProducts = function (category) {
+            if ($scope.data.products[category]) {
                 $scope.data.products[category] = null;
             } else {
                 $http({
@@ -91,8 +94,8 @@
             }
         };
 
-        $scope.search = function() {
-            if($scope.data.searchText) {
+        $scope.search = function () {
+            if ($scope.data.searchText) {
                 $location.url('/search/' + $scope.data.searchText);
                 $scope.data.searchText = '';
             }
@@ -113,28 +116,28 @@
         // unique id for cart etc
         function getUniqueid() {
             return new Promise((resolve, reject) => {
-            $http({
-                url: '/api/user/uniqueid',
-                method: 'GET'
-            }).then((res) => {
-                resolve(res.data.uuid);
-            }).catch((e) => {
-                console.log('ERROR', e);
-                reject(e);
+                $http({
+                    url: '/api/user/uniqueid',
+                    method: 'GET'
+                }).then((res) => {
+                    resolve(res.data.uuid);
+                }).catch((e) => {
+                    console.log('ERROR', e);
+                    reject(e);
+                });
             });
-        });
         }
 
         // init
         console.log('shopform starting...');
         getCategories();
-        if(!currentUser.uniqueid) {
+        if (!currentUser.uniqueid) {
             console.log('generating uniqueid');
             getUniqueid().then((id) => {
                 $scope.data.uniqueid = id;
                 currentUser.uniqueid = id;
                 // update metadata
-                if(typeof ineum !== 'undefined') {
+                if (typeof ineum !== 'undefined') {
                     ineum('user', id);
                     ineum('meta', 'environment', 'production');
                     ineum('meta', 'variant', 'normal price');
@@ -144,13 +147,13 @@
                 console.log('ERROR', e);
             });
         }
-        
+
         // watch for login
         $scope.$watch(() => { return currentUser.uniqueid; }, (newVal, oldVal) => {
-            if(newVal !== oldVal) {
+            if (newVal !== oldVal) {
                 $scope.data.uniqueid = currentUser.uniqueid;
-                if(typeof ineum !== 'undefined') {
-                    if(! currentUser.uniqueid.startsWith('anonymous')) {
+                if (typeof ineum !== 'undefined') {
+                    if (!currentUser.uniqueid.startsWith('anonymous')) {
                         console.log('Setting user details', currentUser);
                         ineum('user', currentUser.uniqueid, currentUser.user.name, currentUser.user.email);
                     }
@@ -159,37 +162,77 @@
         });
 
         // watch for cart changes
-        $scope.$watch(() => { return currentUser.cart.total; }, (newVal, oldVal) => {
-            if(newVal !== oldVal) {
-                $scope.data.cart = currentUser.cart;
+        $scope.$watch(() => { return currentUser.cart; }, (newVal) => {
+            $scope.data.cart = newVal;
+            var count = 0;
+            if (newVal && newVal.items) {
+                newVal.items.forEach((i) => { count += i.qty; });
             }
-        });
+            $scope.data.cartCount = count;
+        }, true);
+
+        // header greeting
+        $scope.$watch(() => { return currentUser.user; }, (newVal) => {
+            $scope.data.userName = (newVal && newVal.name) ? newVal.name : '';
+        }, true);
     });
 
-    robotshop.controller('searchform', function($scope, $http, $routeParams) {
+    // home page: every category with its products
+    robotshop.controller('homeform', function ($scope, $http) {
         $scope.data = {};
-        $scope.data.searchResults = [];
+        $scope.data.categories = [];
+        $scope.data.byCategory = {};
 
-        function search(text) {
-            if(text) {
+        $http({
+            url: '/api/catalogue/categories',
+            method: 'GET'
+        }).then((res) => {
+            $scope.data.categories = res.data;
+            res.data.forEach((cat) => {
                 $http({
-                    url: '/api/catalogue/search/' + text,
+                    url: '/api/catalogue/products/' + cat,
                     method: 'GET'
-                }).then((res) => {
-                    console.log('search results', res.data);
-                    $scope.data.searchResults = res.data;
+                }).then((r) => {
+                    $scope.data.byCategory[cat] = r.data;
                 }).catch((e) => {
                     console.log('ERROR', e);
                 });
-            }
-        }
-
-        var text = $routeParams.text;
-        console.log('search init with', text);
-        search(text);
+            });
+        }).catch((e) => {
+            console.log('ERROR', e);
+        });
     });
 
-    robotshop.controller('productform', function($scope, $http, $routeParams, $timeout, currentUser) {
+    // search results and category listing
+    robotshop.controller('searchform', function ($scope, $http, $routeParams) {
+        $scope.data = {};
+        $scope.data.searchResults = [];
+        $scope.data.loaded = false;
+
+        var url;
+        if ($routeParams.name) {
+            $scope.data.title = $routeParams.name;
+            url = '/api/catalogue/products/' + encodeURIComponent($routeParams.name);
+        } else if ($routeParams.text) {
+            $scope.data.title = $routeParams.text;
+            url = '/api/catalogue/search/' + encodeURIComponent($routeParams.text);
+        }
+
+        if (url) {
+            $http({
+                url: url,
+                method: 'GET'
+            }).then((res) => {
+                $scope.data.searchResults = res.data;
+                $scope.data.loaded = true;
+            }).catch((e) => {
+                console.log('ERROR', e);
+                $scope.data.loaded = true;
+            });
+        }
+    });
+
+    robotshop.controller('productform', function ($scope, $http, $routeParams, $timeout, currentUser) {
         $scope.data = {};
         $scope.data.message = ' ';
         $scope.data.product = {};
@@ -197,7 +240,7 @@
         $scope.data.rating.avg_rating = 0;
         $scope.data.quantity = 1;
 
-        $scope.addToCart = function() {
+        $scope.addToCart = function () {
             var url = '/api/cart/add/' + currentUser.uniqueid + '/' + $scope.data.product.sku + '/' + $scope.data.quantity;
             console.log('addToCart', url);
             $http({
@@ -215,7 +258,7 @@
             });
         };
 
-        $scope.rateProduct = function(score) {
+        $scope.rateProduct = function (score) {
             console.log('rate product', $scope.data.product.sku, score);
             var url = '/api/ratings/api/rate/' + $scope.data.product.sku + '/' + score;
             $http({
@@ -229,14 +272,12 @@
                 console.log('ERROR', e);
             });
         };
-        
-        $scope.glowstan = function(vote, val) {
-            console.log('glowstan', vote);
-            var idx = vote;
-            while(idx > 0) {
-                document.getElementById('vote-' + idx).style.opacity = val;
-                idx--;
-            }
+
+        $scope.data.hover = 0;
+
+        $scope.stars = function (avg) {
+            var n = Math.round(avg || 0);
+            return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n);
         };
 
         function loadProduct(sku) {
@@ -265,22 +306,22 @@
             console.log('clear message');
             $scope.data.message = ' ';
         }
-        
+
         loadProduct($routeParams.sku);
         loadRating($routeParams.sku);
     });
 
-    robotshop.controller('cartform', function($scope, $http, $location, currentUser) {
+    robotshop.controller('cartform', function ($scope, $http, $location, currentUser) {
         $scope.data = {};
         $scope.data.cart = {};
         $scope.data.cart.total = 0;
         $scope.data.uniqueid = currentUser.uniqueid;
 
-        $scope.buy = function() {
+        $scope.buy = function () {
             $location.url('/shipping');
         };
-        
-        $scope.change = function(sku, qty) {
+
+        $scope.change = function (sku, qty) {
             // update the cart
             var url = '/api/cart/update/' + $scope.data.uniqueid + '/' + sku + '/' + qty;
             console.log('change', url);
@@ -302,7 +343,7 @@
             }).then((res) => {
                 var cart = res.data;
                 // remove shipping - last item in cart
-                if(cart.items[cart.items.length - 1].sku == 'SHIP') {
+                if (cart.items.length && cart.items[cart.items.length - 1].sku == 'SHIP') {
                     $http({
                         url: '/api/cart/update/' + id + '/SHIP/0',
                         method: 'GET'
@@ -324,7 +365,7 @@
         console.log('cart init');
     });
 
-    robotshop.controller('shipform', function($scope, $http, $location, currentUser) {
+    robotshop.controller('shipform', function ($scope, $http, $location, currentUser) {
         $scope.data = {};
         $scope.data.countries = [];
         $scope.data.selectedCountry = '';
@@ -333,7 +374,7 @@
         $scope.data.disableCalc = true;
         $scope.data.shipping = '';
 
-        $scope.calcShipping = function() {
+        $scope.calcShipping = function () {
             console.log('calc uuid', uuid);
             $http({
                 url: '/api/shipping/calc/' + uuid,
@@ -347,7 +388,7 @@
             });
         };
 
-        $scope.confirmShipping = function() {
+        $scope.confirmShipping = function () {
             console.log('shipping confirmed');
             $http({
                 url: '/api/shipping/confirm/' + currentUser.uniqueid,
@@ -364,9 +405,9 @@
             });
         };
 
-        $scope.countryChanged = function() {
+        $scope.countryChanged = function () {
             console.log('selected', $scope.data.selectedCountry);
-            if($scope.data.selectedCountry) {
+            if ($scope.data.selectedCountry) {
                 $scope.data.disableCity = false;
             }
             $scope.data.selectedLocation = '';
@@ -388,10 +429,11 @@
                 console.log('ERROR', e);
             });
         }
-        
+
         function buildauto() {
             autoLocation = new autoComplete({
                 selector: 'input[id=location]',
+                minChars: 2,
                 source: (term, suggest) => {
                     console.log('autocomplete', term);
                     $scope.data.disableCalc = true;
@@ -426,7 +468,7 @@
         buildauto();
     });
 
-    robotshop.controller('paymentform', function($scope, $http, currentUser) {
+    robotshop.controller('paymentform', function ($scope, $http, currentUser) {
         $scope.data = {};
         $scope.data.message = ' ';
         $scope.data.buttonDisabled = false;
@@ -434,7 +476,7 @@
         $scope.data.uniqueid = currentUser.uniqueid;
         $scope.data.cart = currentUser.cart;
 
-        $scope.pay = function() {
+        $scope.pay = function () {
             $scope.data.buttonDisabled = true;
             $http({
                 url: '/api/payment/pay/' + $scope.data.uniqueid,
@@ -460,7 +502,7 @@
         console.log('paymentform init');
     });
 
-    robotshop.controller('loginform', function($scope, $http, currentUser) {
+    robotshop.controller('loginform', function ($scope, $http, currentUser) {
         $scope.data = {};
         $scope.data.name = '';
         $scope.data.email = '';
@@ -469,7 +511,7 @@
         $scope.data.message = '';
         $scope.data.user = {};
 
-        $scope.login = function() {
+        $scope.login = function () {
             $scope.data.message = '';
             $http({
                 url: '/api/user/login',
@@ -503,15 +545,15 @@
             });
         };
 
-        $scope.register = function() {
+        $scope.register = function () {
             $scope.data.message = '';
             $scope.data.name = $scope.data.name.trim();
             $scope.data.email = $scope.data.email.trim();
             $scope.data.password = $scope.data.password.trim();
             $scope.data.password2 = $scope.data.password2.trim();
             // all fields complete
-            if($scope.data.name && $scope.data.email && $scope.data.password && $scope.data.password2) {
-                if($scope.data.password !== $scope.data.password2) {
+            if ($scope.data.name && $scope.data.email && $scope.data.password && $scope.data.password2) {
+                if ($scope.data.password !== $scope.data.password2) {
                     $scope.data.message = 'Passwords do not match';
                     $scope.data.password = $scope.data.password2 = '';
                     return;
@@ -553,10 +595,10 @@
         }
 
         console.log('loginform init');
-        if(!angular.equals(currentUser.user, {})) {
+        if (!angular.equals(currentUser.user, {})) {
             $scope.data.user = currentUser.user;
             loadHistory(currentUser.user.name);
         }
     });
 
-}) (window.angular);
+})(window.angular);

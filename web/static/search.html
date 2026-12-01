@@ -1,16 +1,21 @@
-<!-- search template -->
+<!-- search / category results -->
 <div>
-    <div ng-if="data.searchResults.length == 0">
-        Sorry nothing matches your search
+    <div class="breadcrumb" ng-if="data.title">Results for <strong>"{{ data.title }}"</strong></div>
+
+    <div class="card empty" ng-if="data.loaded && data.searchResults.length == 0">
+        <div class="big">&#128533;</div>
+        <h3>No results found</h3>
+        <p>Try a different keyword or browse the categories above.</p>
+        <a class="btn" href="/">Back to home</a>
     </div>
-    <div ng-if="data.searchResults.length != 0">
-        <h3>These ecellent candidates match your search</h3>
-        <table>
-            <tr ng-repeat="item in data.searchResults">
-                <td><a class="product" href="/product/{{ item.sku }}">{{ item.name }}</a></td>
-                <td>{{ item.description }}</td>
-                <td>&euro;{{ item.price }}</td>
-            </tr>
-        </table>
+
+    <div class="grid" ng-if="data.searchResults.length != 0">
+        <a class="product-card" ng-repeat="item in data.searchResults" href="product/{{ item.sku }}">
+            <div class="thumb"><img ng-src="/images/{{ item.sku }}.png" alt="{{ item.name }}" /></div>
+            <div class="name">{{ item.name }}</div>
+            <div class="desc">{{ item.description }}</div>
+            <div class="price"><span class="cur">&euro;</span>{{ item.price.toFixed(2) }}</div>
+            <div class="badge-stock" ng-if="item.instock == 0">Currently unavailable</div>
+        </a>
     </div>
 </div>

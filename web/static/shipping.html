@@ -1,22 +1,32 @@
 <!-- shipping template -->
 <div>
-    <h3>Shipping information</h3>
-    <div>
-        Select country <select ng-change="countryChanged();" ng-model="data.selectedCountry" ng-options="opt.name for opt in data.countries track by opt.code"></select>
+    <div class="steps">
+        <span class="step">1. Cart</span>
+        <span class="step active">2. Delivery</span>
+        <span class="step">3. Payment</span>
     </div>
-    <div>
-        Enter location <input id="location" type="text" size="20" ng-model="data.selectedLocation" ng-disabled="data.disableCity"/>
-    </div>
-    <div>
-        <button ng-click="calcShipping();" ng-disabled="data.disableCalc">Calculate</button>
-    </div>
-    <!-- add in shipping distance and cost -->
-    <div ng-if="data.shipping">
-        <div>Distance {{ data.shipping.distance }}km</div>
-        <div>Cost &euro;{{ data.shipping.cost.toFixed(2) }}</div>
-        <div>
-            <button ng-click="confirmShipping();">Confirm</button>
+
+    <div class="card form-card">
+        <h2>Delivery address</h2>
+        <div class="field">
+            <label>Country</label>
+            <select ng-change="countryChanged();" ng-model="data.selectedCountry"
+                ng-options="opt.name for opt in data.countries track by opt.code"></select>
+        </div>
+        <div class="field">
+            <label>City / location</label>
+            <input id="location" type="text" placeholder="Type 2+ letters, e.g. Hyd" ng-model="data.selectedLocation"
+                ng-disabled="data.disableCity" autocomplete="off" />
+            <div class="hint" ng-if="data.disableCalc">Pick your city from the suggestion list to continue.</div>
+        </div>
+        <button class="btn block" ng-click="calcShipping();" ng-disabled="data.disableCalc">Calculate delivery
+            cost</button>
+
+        <div class="ship-result" ng-if="data.shipping">
+            <div>Distance: <strong>{{ data.shipping.distance }} km</strong></div>
+            <div>Delivery cost: <strong>&euro;{{ data.shipping.cost.toFixed(2) }}</strong></div>
+            <br />
+            <button class="btn orange block" ng-click="confirmShipping();">Deliver to this address</button>
         </div>
     </div>
 </div>
-
