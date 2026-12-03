@@ -4,10 +4,16 @@ metadata:
   name: web
   labels:
     service: web
+  {{- with .Values.web.dnsLabel }}
+  annotations:
+    # Azure gives the LoadBalancer IP a DNS name: <dnsLabel>.<region>.cloudapp.azure.com
+    service.beta.kubernetes.io/azure-dns-label-name: {{ . | quote }}
+  {{- end }}
 spec:
   ports:
   - name: http
-    port: 8080
+    # Port the LoadBalancer listens on. The pods always listen on 8080.
+    port: {{ .Values.web.servicePort | default 8080 }}
     targetPort: 8080
   selector:
     service: web

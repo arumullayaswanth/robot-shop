@@ -61,4 +61,10 @@ shipping: {}
 
 user: {}
 
-web: {}
+web:
+  # Port the public LoadBalancer listens on. 80 means no port in the URL.
+  servicePort: 80
+  # DNS name for the LoadBalancer: <dnsLabel>.eastus.cloudapp.azure.com
+  # Must be unique in the region: lowercase letters, numbers and dashes.
+  # Leave empty to use only the public IP.
+  dnsLabel: robotshop-yr01

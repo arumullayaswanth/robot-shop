@@ -40,7 +40,7 @@ PART D - Deploy and test
   14. Deploy the app with Helm
   15. Check the pods and services
   16. Open the store
-  17. (Optional) Expose it with an Application Gateway ingress
+  17. Clean up the old ingress and gateway (if you applied them)
   18. Scale and test
 
 PART E - Keep it running
@@ -108,7 +108,7 @@ It takes about 10 minutes. If you get `MissingSubscriptionRegistration`, registe
    - **Region**: `East US`
    - **Node size**: click **Change size** and pick one that isn't greyed out (`Standard_D2s_v4`)
    - **Node count**: `2`
-3. **Networking** tab: leave the defaults. (The ingress controller is optional, in STEP 17.)
+3. **Networking** tab: leave the defaults.
 4. **Review + create** → **Create**.
 
 The app has 12 workloads. Two nodes with 2 vCPU and 8 GB RAM each is enough.
@@ -272,7 +272,15 @@ cat values.yaml
 Run it from inside `robot-shop/AKS/helm`. The `.` means "this folder is the chart".
 ```bash
 az aks get-credentials --resource-group rg-day16 --name aks-day16
+```
+```bash
 kubectl create namespace robot-shop
+```
+```bash
+helm install robot-shop AKS/helm --namespace robot-shop
+
+(OR)
+
 helm install robot-shop --namespace robot-shop .
 ```
 
@@ -290,42 +298,52 @@ helm list -n robot-shop
 
 Check the pods are using your ACR images:
 ```bash
-kubectl get pods -n robot-shop -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}'
+kubectl get pods -n robot-shop -o 'custom-columns=POD:.metadata.name,IMAGE:.spec.containers[0].image'
 ```
-Each `rs-*` image should start with `acrrobotshopyr01.azurecr.io/` and end with the build number.
+
 
 ## STEP 16 — Open the Store
+
+**16.1 Get the link**
+```bash
+echo "http://$(az network public-ip list --resource-group MC_rg-day16_aks-day16_eastus --query "[?dnsSettings.fqdn!=null].dnsSettings.fqdn" -o tsv)"
+```
+It prints:
+```text
+http://robotshop-yr01.eastus.cloudapp.azure.com
+```
+Azure takes a minute or two to create it after the first install. If it prints only `http://`, wait and run it again.
+
+The IP address works too:
 ```bash
 kubectl get svc web -n robot-shop
 ```
-Copy the `EXTERNAL-IP` (it shows `<pending>` for a minute or two), then open:
-```text
-http://<EXTERNAL-IP>:8080
-```
+Open `http://<EXTERNAL-IP>`. No port is needed.
+
+**16.2 Find it in the Portal**
+1. Search `Public IP addresses` at the top of the Portal.
+2. Open the one whose IP matches `EXTERNAL-IP` from 16.1. It is named `kubernetes-...` and is in resource group `MC_rg-day16_aks-day16_eastus`.
+3. **Overview** → **DNS name** shows `robotshop-yr01.eastus.cloudapp.azure.com`.
+
+Don't change the DNS name in the Portal. Kubernetes manages it from `values.yaml`. To change it, edit `web.dnsLabel` and run `helm upgrade robot-shop --namespace robot-shop .`.
+
+**16.3 Use the store**
 Register a user, browse the catalogue, add items to the cart and check out. ✅
 
-## STEP 17 — (Optional) Expose It with an Application Gateway Ingress
-`AKS/helm/ingress.yaml` uses `ingressClassName: azure-application-gateway`. Use it if you want a single HTTP entry point with WAF options. Skip it if the LoadBalancer in STEP 16 is enough, because Application Gateway costs extra.
+## STEP 17 — Clean Up the Old Ingress and Gateway (If You Applied Them)
+The store only needs the `web` LoadBalancer from STEP 16.
 
-**17.1 Turn on the Application Gateway ingress controller**
-1. Portal → search `Kubernetes services` → open `aks-day16`.
-2. Left menu → **Settings** → **Networking**.
-3. Scroll down to **Application Gateway ingress controller**.
-4. Tick ✅ **Enable ingress controller**.
-5. Pick **Create new** application gateway if it asks, and accept the default name and subnet range.
-6. Click **Apply** (bottom left).
-7. Wait about 10 minutes. This creates an Application Gateway in the cluster's node resource group (`MC_rg-day16_aks-day16_eastus`).
+`AKS/helm/ingress.yaml` uses the class `azure-application-gateway`. That needs the Application Gateway Ingress Controller add-on, which this cluster doesn't have, so the ingress never gets an `ADDRESS`. `AKS/helm/gateway.yaml` creates a second public IP on top of the LoadBalancer, and it isn't needed.
 
-**17.2 Apply the ingress**
+Remove both if you applied them:
 ```bash
-kubectl apply -f ingress.yaml
-kubectl get ingress -n robot-shop
+kubectl delete ingress robot-shop -n robot-shop --ignore-not-found
+kubectl delete -f AKS/helm/gateway.yaml --ignore-not-found
 ```
-
-**17.3 Open it**
-1. Portal → search `Application gateways` → open the new gateway → **Overview**.
-2. Copy the **Frontend public IP address**. It should match the `ADDRESS` from `kubectl get ingress`.
-3. Open `http://<that IP>` in the browser. Allow a few minutes for the backend to show healthy.
+Check only the `web` LoadBalancer is left:
+```bash
+kubectl get ingress,gateway,svc -n robot-shop
+```
 
 ## STEP 18 — Scale and Test
 ```bash
@@ -396,6 +414,10 @@ In Azure DevOps, you can also delete the pipeline and the `acr-connection` servi
 | Pod `ImagePullBackOff` with `not found` | That tag isn't in ACR. Compare `image.version` in `values.yaml` with `az acr repository show-tags --name acrrobotshopyr01 --repository rs-cart`. |
 | Pod `Pending` | Not enough CPU or memory. Check `kubectl describe pod`, then add a node: `az aks scale --resource-group rg-day16 --name aks-day16 --node-count 3` |
 | `redis` pod `Pending` | The PVC isn't bound. Check `kubectl get storageclass` and make sure `default` exists. |
+| The link command prints only `http://` | Azure hasn't created the DNS name yet. Wait a minute and run it again. Check `web.dnsLabel` is set in `values.yaml`. |
+| DNS name isn't created or `kubectl describe svc web -n robot-shop` shows a DNS label error | The label is already used by someone else in `eastus`. Change `web.dnsLabel` in `values.yaml`, then `helm upgrade`. |
+| `kubectl get ingress` shows an empty `ADDRESS` | No controller handles that ingress class. You don't need it. Delete it (STEP 17). |
+| Gateway URL returns `HTTP 500` | `gateway.yaml` sends traffic to `web` on 8080, but `web` listens on 80. You don't need the gateway. Delete it (STEP 17). |
 | `EXTERNAL-IP` stays `<pending>` | Wait a few minutes. If it persists, check `kubectl describe svc web -n robot-shop` for quota errors. |
 | Store loads but products are missing | `mongodb` or `catalogue` isn't ready yet. Check `kubectl get pods -n robot-shop`. |
 
