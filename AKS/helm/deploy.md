@@ -153,7 +153,13 @@ This gives the cluster the `AcrPull` role on the registry, so pods can pull imag
 ```bash
 az aks update --resource-group rg-day16 --name aks-day16 --attach-acr acrrobotshopyr01
 ```
-Check the cluster can reach the registry:
+When it finishes you will see `AAD role propagation done`.
+
+Check the cluster has the role. First get the cluster's kubelet identity ID:
+```bash
+az aks show --resource-group rg-day16 --name aks-day16 --query identityProfile.kubeletidentity.objectId -o tsv
+```
+Put that ID in place of `<kubelet-object-id>`:
 ```bash
 az role assignment list --assignee <kubelet-object-id> --scope $(az acr show --name acrrobotshopyr01 --query id -o tsv) --query "[].roleDefinitionName" -o tsv
 ```

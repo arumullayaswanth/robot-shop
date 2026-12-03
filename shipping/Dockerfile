@@ -1,15 +1,9 @@
 #
 # Build
 #
-FROM debian:10 AS build
-
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        ca-certificates-java \
-        maven && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/* && \
-    update-ca-certificates -f
+# Maven + Java 8 image. Replaces debian:10, whose apt repositories are archived,
+# so "apt-get install maven" no longer works.
+FROM maven:3.8-eclipse-temurin-8 AS build
 
 WORKDIR /opt/shipping
 
@@ -21,7 +15,8 @@ RUN mvn package
 #
 # Run
 #
-FROM openjdk:8-jdk
+# openjdk images were removed from Docker Hub. Eclipse Temurin is the maintained replacement.
+FROM eclipse-temurin:8-jre
 
 EXPOSE 8080
 
