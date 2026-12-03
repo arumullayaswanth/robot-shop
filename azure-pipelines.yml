@@ -22,7 +22,7 @@ variables:
   # (Project settings > Service connections > New > Docker Registry > Azure Container Registry)
   acrServiceConnection: "acr-connection"
   # Login server of your ACR, e.g. myregistry.azurecr.io
-  acrLoginServer: "myregistry.azurecr.io"
+  acrLoginServer: "acrrobotshopyr01.azurecr.io"
   # Unique tag for every run
   imageTag: "$(Build.BuildId)"
 
