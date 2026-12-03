@@ -26,44 +26,64 @@ variables:
   # Unique tag for every run
   imageTag: "$(Build.BuildId)"
 
-parameters:
-  # name = image name (rs-<name>), context = folder with the Dockerfile
-  - name: services
-    type: object
-    default:
-      - { name: rs-mongodb, context: mongo }
-      - { name: rs-catalogue, context: catalogue }
-      - { name: rs-user, context: user }
-      - { name: rs-cart, context: cart }
-      - { name: rs-mysql-db, context: mysql }
-      - { name: rs-shipping, context: shipping }
-      - { name: rs-ratings, context: ratings }
-      - { name: rs-payment, context: payment }
-      - { name: rs-dispatch, context: dispatch }
-      - { name: rs-web, context: web }
-
 stages:
   - stage: Build
     displayName: Build and push images to ACR
     jobs:
+      # One job per image. Jobs run in parallel up to the number of parallel
+      # jobs your Azure DevOps organization has (free private projects get 1).
+      # A failed image does not stop the others; use "Rerun failed jobs".
       - job: BuildPush
+        strategy:
+          maxParallel: 10
+          matrix:
+            # imageName = image name in ACR, buildDir = folder with the Dockerfile
+            mongodb:
+              imageName: rs-mongodb
+              buildDir: mongo
+            catalogue:
+              imageName: rs-catalogue
+              buildDir: catalogue
+            user:
+              imageName: rs-user
+              buildDir: user
+            cart:
+              imageName: rs-cart
+              buildDir: cart
+            mysql:
+              imageName: rs-mysql-db
+              buildDir: mysql
+            shipping:
+              imageName: rs-shipping
+              buildDir: shipping
+            ratings:
+              imageName: rs-ratings
+              buildDir: ratings
+            payment:
+              imageName: rs-payment
+              buildDir: payment
+            dispatch:
+              imageName: rs-dispatch
+              buildDir: dispatch
+            web:
+              imageName: rs-web
+              buildDir: web
         pool:
           vmImage: ubuntu-latest
         steps:
           - checkout: self
 
-          - ${{ each svc in parameters.services }}:
-              - task: Docker@2
-                displayName: Build and push ${{ svc.name }}
-                inputs:
-                  command: buildAndPush
-                  containerRegistry: $(acrServiceConnection)
-                  repository: ${{ svc.name }}
-                  buildContext: ${{ svc.context }}
-                  Dockerfile: ${{ svc.context }}/Dockerfile
-                  tags: |
-                    $(imageTag)
-                    latest
+          - task: Docker@2
+            displayName: Build and push $(imageName)
+            inputs:
+              command: buildAndPush
+              containerRegistry: $(acrServiceConnection)
+              repository: $(imageName)
+              buildContext: $(buildDir)
+              Dockerfile: $(buildDir)/Dockerfile
+              tags: |
+                $(imageTag)
+                latest
 
   - stage: UpdateHelm
     displayName: Update Helm values with new image tag
