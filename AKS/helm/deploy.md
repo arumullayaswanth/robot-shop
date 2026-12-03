@@ -329,8 +329,7 @@ Don't change the DNS name in the Portal. Kubernetes manages it from `values.yaml
 
 **16.3 Use the store**
 Register a user, browse the catalogue, add items to the cart and check out. ✅
-
-## STEP 17 — Clean Up the Old Ingress and Gateway (If You Applied Them)
+## STEP 17 — (Optional) Expose It with an Application Gateway Ingress
 The store only needs the `web` LoadBalancer from STEP 16.
 
 `AKS/helm/ingress.yaml` uses the class `azure-application-gateway`. That needs the Application Gateway Ingress Controller add-on, which this cluster doesn't have, so the ingress never gets an `ADDRESS`. `AKS/helm/gateway.yaml` creates a second public IP on top of the LoadBalancer, and it isn't needed.

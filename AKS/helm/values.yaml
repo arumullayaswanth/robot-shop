@@ -46,7 +46,7 @@ mysql: {}
 payment:
   # Alternative payment gateway URL
   # Default is https://www.paypal.com
-  gateway: null
+  gateway: http://cart:8080/health
   #gateway: https://www.worldpay.com
 
 rabbitmq: {}
