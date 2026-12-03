@@ -3,8 +3,25 @@
 #
 FROM php:7.4-apache
 
-RUN apt-get update && apt-get install -yqq unzip libzip-dev \
-    && docker-php-ext-install pdo_mysql opcache zip
+# php:7.4-apache is based on Debian 11 (bullseye), which is end-of-life.
+# Its package mirrors are being retired, so a plain apt-get can hit 404s.
+# Try the sources in order and stop at the first one that works:
+#   1. the image's default sources
+#   2. deb.debian.org without the security/updates repos
+#   3. archive.debian.org (where old Debian releases are moved)
+RUN set -eux; \
+    pkgs="unzip libzip-dev"; \
+    try_install() { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -yqq --no-install-recommends $pkgs; }; \
+    if ! try_install; then \
+    echo "deb http://deb.debian.org/debian bullseye main" > /etc/apt/sources.list; \
+    rm -f /etc/apt/sources.list.d/*; \
+    if ! try_install; then \
+    echo "deb http://archive.debian.org/debian bullseye main" > /etc/apt/sources.list; \
+    try_install; \
+    fi; \
+    fi; \
+    docker-php-ext-install pdo_mysql opcache zip; \
+    rm -rf /var/lib/apt/lists/*
 
 # Enable AutoProfile for PHP which is currently opt-in beta
 RUN echo "instana.enable_auto_profile=1" > "/usr/local/etc/php/conf.d/zzz-instana-extras.ini"
