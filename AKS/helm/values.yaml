@@ -1,8 +1,8 @@
 # Registry and repository for Docker images
 # Default is docker/robotshop/image:latest
 image:
-  repo: robotshop
-  version: latest
+  repo: acrrobotshopyr01.azurecr.io
+  version: "4"
   pullPolicy: IfNotPresent
 
 # EUM configuration
