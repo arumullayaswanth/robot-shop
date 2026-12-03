@@ -155,8 +155,10 @@ az aks update --resource-group rg-day16 --name aks-day16 --attach-acr acrrobotsh
 ```
 Check the cluster can reach the registry:
 ```bash
-az aks check-acr --resource-group rg-day16 --name aks-day16 --acr acrrobotshopyr01.azurecr.io
+az role assignment list --assignee <kubelet-object-id> --scope $(az acr show --name acrrobotshopyr01 --query id -o tsv) --query "[].roleDefinitionName" -o tsv
 ```
+It should print `AcrPull`.
+
 In the Portal: registry → **Access control (IAM)** → **Role assignments**. The cluster's kubelet identity should have **AcrPull**.
 
 ---
